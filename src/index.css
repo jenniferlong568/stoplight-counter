@@ -452,3 +452,69 @@ body,
 .data-note a {
   color: inherit;
 }
+
+/* ---------- Laptop / desktop: sidebar on the left, map fills the rest ---------- */
+.sidebar-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 16px;
+  font-size: 18px;
+  font-weight: 800;
+}
+.address-fields {
+  display: grid;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.layout-desktop .map {
+  left: 400px;
+}
+.layout-desktop .sheet.sidebar {
+  top: 0;
+  right: auto;
+  width: 400px;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 20px 24px 24px;
+  box-sizing: border-box;
+  border-radius: 0;
+  border-right: 1px solid #e2e8f0;
+  box-shadow: 2px 0 12px rgb(0 0 0 / 0.08);
+}
+/* Nothing floats over the map, so the zoom buttons go back to the corner */
+.layout-desktop .leaflet-top,
+.layout-desktop.mode-addresses .leaflet-top.leaflet-left {
+  top: 0;
+}
+/* Crosshair while drawing, so it's clear a click adds a dot */
+.layout-desktop.mode-draw .leaflet-container.leaflet-grab {
+  cursor: crosshair;
+}
+.layout-desktop.mode-draw .leaflet-container.leaflet-grab.leaflet-drag-target {
+  cursor: grabbing;
+}
+
+/* Hover feedback only where there's a mouse, so phones don't get "sticky" hovers */
+@media (hover: hover) and (pointer: fine) {
+  .controls button:not(:disabled):hover,
+  .settings-button:hover {
+    background: #e2e8f0;
+  }
+  .mode-toggle button[aria-pressed='false']:hover {
+    color: #0f172a;
+    background: rgb(255 255 255 / 0.5);
+  }
+  .disclosure > button:hover,
+  .link-button:hover {
+    color: #1d4ed8;
+  }
+  .address-results li:hover {
+    background: #f1f5f9;
+  }
+  .route-dot span {
+    cursor: grab;
+  }
+}

@@ -15,6 +15,7 @@ import {
 import type { Intersection } from '../lib/countSignals'
 import type { LonLat, RouteResult } from '../lib/routing'
 import { formatDistance, pinLabels } from '../lib/format'
+import type { Layout } from '../lib/layout'
 
 // Between Union Square and Inman Square.
 const CENTER: [number, number] = [42.3765, -71.0975]
@@ -39,13 +40,27 @@ function ClickToAdd({ onAdd }: { onAdd: (p: LonLat) => void }) {
 }
 
 /** Zooms to each new route, leaving room for the address card and the bottom sheet. */
-function FitToRoute({ route }: { route: RouteResult | null }) {
+function FitToRoute({ route, layout }: { route: RouteResult | null; layout: Layout }) {
   const map = useMap()
   useEffect(() => {
     if (!route) return
     const bounds = L.latLngBounds(route.line.coordinates.map(([lon, lat]) => [lat, lon] as [number, number]))
-    map.fitBounds(bounds, { paddingTopLeft: [24, 190], paddingBottomRight: [24, 300], maxZoom: 17 })
-  }, [map, route])
+    // On a laptop nothing covers the map; on a phone the address card and sheet do.
+    const padding: Pick<L.FitBoundsOptions, 'paddingTopLeft' | 'paddingBottomRight'> =
+      layout === 'desktop'
+        ? { paddingTopLeft: [48, 48], paddingBottomRight: [48, 48] }
+        : { paddingTopLeft: [24, 190], paddingBottomRight: [24, 300] }
+    map.fitBounds(bounds, { ...padding, maxZoom: 17 })
+  }, [map, route, layout])
+  return null
+}
+
+/** Leaflet only measures its container on window resize; re-measure when the layout flips. */
+function ResizeOnLayout({ layout }: { layout: Layout }) {
+  const map = useMap()
+  useEffect(() => {
+    map.invalidateSize()
+  }, [map, layout])
   return null
 }
 
@@ -61,9 +76,20 @@ interface Props {
   /** Drag to move a dot; omit to make dots fixed. */
   onMove?: (index: number, p: LonLat) => void
   fitToRoute: boolean
+  layout: Layout
 }
 
-export function MapView({ dots, dotLabels, route, intersections, boundaries, onAdd, onMove, fitToRoute }: Props) {
+export function MapView({
+  dots,
+  dotLabels,
+  route,
+  intersections,
+  boundaries,
+  onAdd,
+  onMove,
+  fitToRoute,
+  layout,
+}: Props) {
   const labels = pinLabels(intersections)
   return (
     <MapContainer
@@ -87,7 +113,8 @@ export function MapView({ dots, dotLabels, route, intersections, boundaries, onA
         />
       )}
       {onAdd && <ClickToAdd onAdd={onAdd} />}
-      {fitToRoute && <FitToRoute route={route} />}
+      <ResizeOnLayout layout={layout} />
+      {fitToRoute && <FitToRoute route={route} layout={layout} />}
       {route && (
         <Polyline
           positions={route.line.coordinates.map(([lon, lat]) => [lat, lon] as [number, number])}

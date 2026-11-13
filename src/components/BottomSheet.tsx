@@ -1,9 +1,14 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import type { CountTotals, Intersection } from '../lib/countSignals'
 import { formatDistance, pinLabels } from '../lib/format'
+import type { Layout } from '../lib/layout'
 import { BUFFER_MAX, BUFFER_MIN, type Mode, type Settings } from '../lib/storage'
 
 interface Props {
+  /** 'desktop' turns the sheet into a fixed sidebar that can't be collapsed. */
+  layout: Layout
+  /** Start/End inputs, shown inside the panel on a laptop (on a phone they float at the top). */
+  addressFields?: ReactNode
   mode: Mode
   onModeChange: (mode: Mode) => void
   intersections: Intersection[]
@@ -33,6 +38,8 @@ function plural(n: number, word: string) {
 }
 
 export function BottomSheet({
+  layout,
+  addressFields,
   mode,
   onModeChange,
   intersections,
@@ -51,8 +58,11 @@ export function BottomSheet({
   onSettingsChange,
   specialInData,
 }: Props) {
-  const [open, setOpen] = useState(true)
-  const [showList, setShowList] = useState(false)
+  const desktop = layout === 'desktop'
+  const [openState, setOpen] = useState(true)
+  // The sidebar always stays open; a collapsed phone sheet re-opens if you widen the window.
+  const open = desktop || openState
+  const [showList, setShowList] = useState(desktop)
   const [showSettings, setShowSettings] = useState(false)
   const distance = distanceMeters === null ? null : formatDistance(distanceMeters)
   const special =
@@ -65,13 +75,28 @@ export function BottomSheet({
   const labels = pinLabels(intersections)
 
   return (
-    <section className={`sheet ${open ? 'open' : 'closed'}`} aria-label="Route summary and controls">
-      <button
-        className="sheet-handle"
-        onClick={() => setOpen(!open)}
-        aria-expanded={open}
-        aria-label={open ? 'Collapse panel' : 'Expand panel'}
-      />
+    <section
+      className={`sheet ${desktop ? 'sidebar' : ''} ${open ? 'open' : 'closed'}`}
+      aria-label="Route summary and controls"
+    >
+      {desktop ? (
+        <h1 className="sidebar-title">
+          <svg viewBox="0 0 32 32" width="20" height="20" aria-hidden="true">
+            <rect x="9" y="1" width="14" height="30" rx="4" fill="#111" />
+            <circle cx="16" cy="8" r="4" fill="#dc2626" />
+            <circle cx="16" cy="16" r="4" fill="#f59e0b" />
+            <circle cx="16" cy="24" r="4" fill="#16a34a" />
+          </svg>
+          Stoplight Counter
+        </h1>
+      ) : (
+        <button
+          className="sheet-handle"
+          onClick={() => setOpen(!open)}
+          aria-expanded={open}
+          aria-label={open ? 'Collapse panel' : 'Expand panel'}
+        />
+      )}
 
       {open && (
         <div className="sheet-top">
@@ -127,6 +152,12 @@ export function BottomSheet({
             </span>
           </label>
         </div>
+      )}
+
+      {addressFields && (
+        <section className="address-fields" aria-label="Route addresses">
+          {addressFields}
+        </section>
       )}
 
       <div className="summary">

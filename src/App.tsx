@@ -10,22 +10,12 @@ import { distanceOutside } from './lib/coverage'
 import { fetchJson, friendlyMessage, isAbort } from './lib/errors'
 import { formatDistance } from './lib/format'
 import { browserStorage, loadState, saveState, type Mode, type Settings } from './lib/storage'
+import { hint } from './lib/hint'
+import { useLayout } from './lib/layout'
 
 const DATA_URL = `${import.meta.env.BASE_URL}data/`
 // Ignore the odd stretch along a border street; warn about anything longer.
 const OUTSIDE_WARNING_METERS = 50
-
-function hint(mode: Mode, dots: LonLat[], start: Place | null, end: Place | null, bufferMeters: number): string {
-  if (mode === 'addresses') {
-    if (!start && !end) return 'Enter a start and an end address.'
-    if (!start) return 'Choose a start address.'
-    if (!end) return 'Choose an end address.'
-    return `Signals within ${bufferMeters} m of the route are counted.`
-  }
-  if (dots.length === 0) return 'Tap the map to add your start.'
-  if (dots.length === 1) return 'Tap again to add the next dot.'
-  return 'Drag a dot to move it, or tap to add another.'
-}
 
 const saved = loadState(browserStorage())
 
@@ -117,14 +107,46 @@ export default function App() {
     [signals],
   )
 
+  const layout = useLayout()
+  const desktop = layout === 'desktop'
   const drawing = mode === 'draw'
   const status =
     dataError ??
     routeError ??
-    (routing ? 'Finding a walking route…' : hint(mode, dots, start, end, settings.bufferMeters))
+    (routing
+      ? 'Finding a walking route…'
+      : hint({
+          mode,
+          dotCount: dots.length,
+          hasStart: start !== null,
+          hasEnd: end !== null,
+          bufferMeters: settings.bufferMeters,
+          layout,
+        }))
+
+  // On a laptop, ⌘Z / Ctrl+Z removes the last dot (but not while typing in a field).
+  useEffect(() => {
+    if (!desktop || !drawing) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key.toLowerCase() !== 'z' || !(e.metaKey || e.ctrlKey) || e.shiftKey) return
+      const t = e.target as HTMLElement | null
+      if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return
+      e.preventDefault()
+      setDots((d) => d.slice(0, -1))
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [desktop, drawing])
+
+  const addressFields = (
+    <>
+      <AddressInput label="Start" placeholder="e.g. Central Square, Cambridge" value={start} onChange={setStart} />
+      <AddressInput label="End" placeholder="e.g. Union Square, Somerville" value={end} onChange={setEnd} />
+    </>
+  )
 
   return (
-    <div className={`app mode-${mode}`}>
+    <div className={`app mode-${mode} layout-${layout}`}>
       <MapView
         dots={drawing ? dots : places.map((p) => p.coordinates)}
         dotLabels={drawing ? undefined : [start ? 'A' : 'B', 'B']}
@@ -134,14 +156,16 @@ export default function App() {
         onAdd={drawing ? (p) => setDots((d) => [...d, p]) : undefined}
         onMove={drawing ? (i, p) => setDots((d) => d.map((q, j) => (j === i ? p : q))) : undefined}
         fitToRoute={!drawing}
+        layout={layout}
       />
-      {!drawing && (
+      {!drawing && !desktop && (
         <section className="address-card" aria-label="Route addresses">
-          <AddressInput label="Start" placeholder="e.g. Central Square, Cambridge" value={start} onChange={setStart} />
-          <AddressInput label="End" placeholder="e.g. Union Square, Somerville" value={end} onChange={setEnd} />
+          {addressFields}
         </section>
       )}
       <BottomSheet
+        layout={layout}
+        addressFields={!drawing && desktop ? addressFields : undefined}
         mode={mode}
         onModeChange={setMode}
         intersections={result?.intersections ?? []}
