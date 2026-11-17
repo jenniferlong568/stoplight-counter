@@ -453,6 +453,112 @@ body,
   color: inherit;
 }
 
+/* Pace and run time */
+.run-time {
+  margin-top: 2px;
+  color: #1d4ed8;
+}
+.pace-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  margin-top: 12px;
+}
+.pace-input {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.pace-input label {
+  margin-right: 4px;
+  font-size: 14px;
+  font-weight: 600;
+  color: #475569;
+}
+.pace-input input {
+  width: 3ch;
+  min-height: 40px;
+  box-sizing: content-box;
+  padding: 0 8px;
+  border: 1px solid #cbd5e1;
+  border-radius: 10px;
+  background: #f8fafc;
+  font: inherit;
+  font-size: 16px; /* 16px stops iOS zooming in on focus */
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  color: inherit;
+}
+.pace-input input:focus {
+  outline: 2px solid #2563eb;
+  outline-offset: -1px;
+  background: #fff;
+}
+.pace-input.invalid input {
+  border-color: #dc2626;
+}
+.unit-button {
+  min-height: 40px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 10px;
+  background: #f1f5f9;
+  font: inherit;
+  font-weight: 600;
+  color: #475569;
+  cursor: pointer;
+}
+.pace-result {
+  flex: 1 1 160px;
+  margin: 0;
+  font-size: 15px;
+}
+.pace-result strong {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Optimize */
+.optimize-button {
+  display: block;
+  width: 100%;
+  min-height: 46px;
+  margin-top: 12px;
+  border: 0;
+  border-radius: 12px;
+  background: #16a34a;
+  font: inherit;
+  font-weight: 700;
+  color: #fff;
+  cursor: pointer;
+}
+.optimize-button:disabled {
+  background: #cbd5e1;
+  color: #f8fafc;
+  cursor: default;
+}
+.optimize-progress,
+.optimize-applied {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 46px;
+  margin-top: 12px;
+}
+.optimize-progress progress {
+  flex: 1;
+  height: 8px;
+  accent-color: #16a34a;
+}
+.optimize-applied {
+  padding: 0 4px 0 12px;
+  border-radius: 12px;
+  background: #dcfce7;
+  color: #14532d;
+  font-size: 15px;
+}
+
 /* ---------- Laptop / desktop: sidebar on the left, map fills the rest ---------- */
 .sidebar-title {
   display: flex;
@@ -500,8 +606,12 @@ body,
 /* Hover feedback only where there's a mouse, so phones don't get "sticky" hovers */
 @media (hover: hover) and (pointer: fine) {
   .controls button:not(:disabled):hover,
-  .settings-button:hover {
+  .settings-button:hover,
+  .unit-button:hover {
     background: #e2e8f0;
+  }
+  .optimize-button:not(:disabled):hover {
+    background: #15803d;
   }
   .mode-toggle button[aria-pressed='false']:hover {
     color: #0f172a;

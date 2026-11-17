@@ -3,6 +3,21 @@ import type { CountTotals, Intersection } from '../lib/countSignals'
 import { formatDistance, pinLabels } from '../lib/format'
 import type { Layout } from '../lib/layout'
 import { BUFFER_MAX, BUFFER_MIN, type Mode, type Settings } from '../lib/storage'
+import { formatDuration, LIGHT_WAIT_SECONDS, runSeconds, type Pace } from '../lib/pace'
+import { PaceInput } from './PaceInput'
+
+export interface OptimizeUi {
+  /** Starts the search; omit when there's no route to optimize. */
+  onStart?: () => void
+  /** Why the button is off, e.g. no stoplights to avoid. */
+  disabledReason?: string
+  /** [done, total] requests while searching. */
+  progress: [number, number] | null
+  onCancel: () => void
+  /** Set once an optimized route is showing. */
+  applied: { fewer: number; extraMeters: number } | null
+  onUndo: () => void
+}
 
 interface Props {
   /** 'desktop' turns the sheet into a fixed sidebar that can't be collapsed. */
@@ -31,6 +46,9 @@ interface Props {
   onSettingsChange: (settings: Settings) => void
   /** Flashing beacons + school-zone signals in the whole dataset. */
   specialInData: number
+  pace: Pace | null
+  onPaceChange: (pace: Pace | null) => void
+  optimize: OptimizeUi
 }
 
 function plural(n: number, word: string) {
@@ -57,6 +75,9 @@ export function BottomSheet({
   settings,
   onSettingsChange,
   specialInData,
+  pace,
+  onPaceChange,
+  optimize,
 }: Props) {
   const desktop = layout === 'desktop'
   const [openState, setOpen] = useState(true)
@@ -73,6 +94,8 @@ export function BottomSheet({
         ].filter(Boolean)
       : []
   const labels = pinLabels(intersections)
+  const runTime = pace && distanceMeters !== null ? runSeconds(distanceMeters, pace) : null
+  const lights = totals?.total ?? 0
 
   return (
     <section
@@ -169,6 +192,7 @@ export function BottomSheet({
           <div className="distance">
             <div>{distance.mi}</div>
             <div className="muted">{distance.km}</div>
+            {runTime !== null && !open && <div className="run-time">≈ {formatDuration(runTime)}</div>}
           </div>
         )}
       </div>
@@ -180,6 +204,58 @@ export function BottomSheet({
               Cambridge {totals.byCity.Cambridge} · Somerville {totals.byCity.Somerville}
               {special.length > 0 && <span className="muted"> · plus {special.join(', ')} not counted</span>}
             </p>
+          )}
+
+          <div className="pace-row">
+            <PaceInput pace={pace} onChange={onPaceChange} />
+            <p className="pace-result" aria-live="polite">
+              {runTime === null ? (
+                <span className="muted">{pace ? 'Add a route to see your time.' : 'Enter your pace to see your time.'}</span>
+              ) : (
+                <>
+                  About <strong>{formatDuration(runTime)}</strong>
+                  {lights > 0 && (
+                    <span className="muted"> · up to +{formatDuration(lights * LIGHT_WAIT_SECONDS)} if every light is red</span>
+                  )}
+                </>
+              )}
+            </p>
+          </div>
+
+          {optimize.applied ? (
+            <div className="optimize-applied" role="status">
+              <span>
+                <strong>Optimized:</strong> {plural(optimize.applied.fewer, 'fewer stoplight')}
+                <span className="muted">
+                  {' '}
+                  · {optimize.applied.extraMeters >= 0 ? '+' : '−'}
+                  {formatDistance(Math.abs(optimize.applied.extraMeters)).mi}
+                </span>
+              </span>
+              <button className="link-button" onClick={optimize.onUndo}>
+                Use original
+              </button>
+            </div>
+          ) : optimize.progress ? (
+            <div className="optimize-progress">
+              <progress
+                max={Math.max(1, optimize.progress[1])}
+                value={optimize.progress[0]}
+                aria-label="Looking for quieter streets"
+              />
+              <button className="link-button" onClick={optimize.onCancel}>
+                Cancel
+              </button>
+            </div>
+          ) : (
+            <button
+              className="optimize-button"
+              onClick={optimize.onStart}
+              disabled={!optimize.onStart || !!optimize.disabledReason}
+              title={optimize.disabledReason}
+            >
+              Optimize to avoid stoplights
+            </button>
           )}
           {warning && (
             <p className="warning" role="alert">

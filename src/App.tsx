@@ -1,10 +1,12 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import type { FeatureCollection, MultiPolygon, Point } from 'geojson'
 import { MapView } from './components/MapView'
 import { BottomSheet } from './components/BottomSheet'
 import { AddressInput } from './components/AddressInput'
 import { countSignals, type Signal, type SignalProperties } from './lib/countSignals'
-import { routeThrough, waypointsFor, type LonLat, type RouteResult } from './lib/routing'
+import { routeAlternatives, routeThrough, waypointsFor, type LonLat, type RouteResult } from './lib/routing'
+import { MAX_LEGS, optimizeRoute, routeKey, TooManyLegsError, withVias } from './lib/optimize'
+import type { Pace } from './lib/pace'
 import type { Place } from './lib/geocoding'
 import { distanceOutside } from './lib/coverage'
 import { fetchJson, friendlyMessage, isAbort } from './lib/errors'
@@ -33,6 +35,19 @@ export default function App() {
   const [routing, setRouting] = useState(false)
   const [routeError, setRouteError] = useState<string | null>(null)
   const [retries, setRetries] = useState(0)
+  const [pace, setPace] = useState<Pace | null>(saved.pace)
+  // The optimized detours belong to one exact set of waypoints (`key`); edit the route and they lapse.
+  const [optimized, setOptimized] = useState<{
+    key: string
+    vias: (LonLat | null)[]
+    before: { signals: number; distanceMeters: number }
+  } | null>(null)
+  const [optimizeProgress, setOptimizeProgress] = useState<[number, number] | null>(null)
+  const [optimizeNote, setOptimizeNote] = useState<{ key: string; text: string } | null>(null)
+  const optimizeController = useRef<AbortController | null>(null)
+  // Routes the optimizer already has (the winner and the original), so switching between
+  // them doesn't ask the server again. Keyed by the exact waypoints.
+  const routeCache = useRef(new Map<string, RouteResult>())
 
   useEffect(() => {
     fetchJson('data', DATA_URL + 'signals.geojson')
@@ -44,20 +59,39 @@ export default function App() {
   }, [])
 
   useEffect(() => {
-    saveState(browserStorage(), { mode, dots, loop, start, end, settings })
-  }, [mode, dots, loop, start, end, settings])
+    saveState(browserStorage(), { mode, dots, loop, start, end, settings, pace })
+  }, [mode, dots, loop, start, end, settings, pace])
 
   const places = useMemo(() => [start, end].filter((p): p is Place => p !== null), [start, end])
-  const waypoints = useMemo(() => {
+  // What the runner chose: their dots, or start and end (plus the way back).
+  const baseWaypoints = useMemo(() => {
     if (mode === 'draw') return waypointsFor(dots, loop)
     return places.length === 2 ? waypointsFor(places.map((p) => p.coordinates), loop) : []
   }, [mode, dots, places, loop])
+  const baseKey = useMemo(() => routeKey(baseWaypoints), [baseWaypoints])
+  const activeVias = optimized?.key === baseKey ? optimized.vias : null
+  // What gets routed: the runner's points plus any optimized detours.
+  const waypoints = useMemo(
+    () => (activeVias ? withVias(baseWaypoints, activeVias) : baseWaypoints),
+    [baseWaypoints, activeVias],
+  )
+
+  // Editing the route cancels a search in progress.
+  useEffect(() => {
+    optimizeController.current?.abort()
+  }, [baseKey])
 
   // One routing request per change to the waypoints; a newer change cancels the older request.
   useEffect(() => {
     setRouteError(null)
     if (waypoints.length < 2) {
       setRoute(null)
+      setRouting(false)
+      return
+    }
+    const cached = routeCache.current.get(routeKey(waypoints))
+    if (cached) {
+      setRoute(cached)
       setRouting(false)
       return
     }
@@ -107,22 +141,82 @@ export default function App() {
     [signals],
   )
 
+  async function startOptimize() {
+    if (!route || !result) return
+    optimizeController.current?.abort()
+    const controller = new AbortController()
+    optimizeController.current = controller
+    const key = baseKey
+    const base = baseWaypoints
+    const before = { signals: result.totals.total, distanceMeters: route.distanceMeters }
+    const original = route
+    const countOptions = { bufferMeters: settings.bufferMeters, includeSpecial: settings.includeSpecial }
+    setOptimizeNote(null)
+    setOptimizeProgress([0, 1])
+    try {
+      const found = await optimizeRoute(
+        base,
+        {
+          alternatives: routeAlternatives,
+          route: routeThrough,
+          count: (line) => countSignals(line, signals, countOptions).totals.total,
+          onProgress: (done, total) => setOptimizeProgress([done, total]),
+        },
+        controller.signal,
+      )
+      if (!found || found.signals >= before.signals) {
+        setOptimizeNote({ key, text: "Couldn't find a nearby route with fewer stoplights. This one is already the quietest." })
+        return
+      }
+      const cache = routeCache.current
+      if (cache.size > 20) cache.clear()
+      cache.set(key, original)
+      cache.set(routeKey(withVias(base, found.vias)), found.route)
+      setOptimized({ key, vias: found.vias, before })
+    } catch (e) {
+      if (isAbort(e)) return
+      const text =
+        e instanceof TooManyLegsError
+          ? `Optimizing works on routes with up to ${MAX_LEGS + 1} dots. Remove a few and try again.`
+          : friendlyMessage(e, 'routing')
+      setOptimizeNote({ key, text })
+    } finally {
+      if (optimizeController.current === controller) {
+        optimizeController.current = null
+        setOptimizeProgress(null)
+      }
+    }
+  }
+
+  const optimizeDisabledReason =
+    routing || !result
+      ? 'Make a route first'
+      : result.totals.total === 0
+        ? 'No stoplights to avoid'
+        : baseWaypoints.length - 1 > MAX_LEGS
+          ? `Works on routes with up to ${MAX_LEGS + 1} dots`
+          : undefined
+
   const layout = useLayout()
   const desktop = layout === 'desktop'
   const drawing = mode === 'draw'
   const status =
     dataError ??
     routeError ??
-    (routing
-      ? 'Finding a walking route…'
-      : hint({
-          mode,
-          dotCount: dots.length,
-          hasStart: start !== null,
-          hasEnd: end !== null,
-          bufferMeters: settings.bufferMeters,
-          layout,
-        }))
+    (optimizeProgress
+      ? `Looking for quieter streets nearby… (${optimizeProgress[0]} of ${optimizeProgress[1]})`
+      : routing
+        ? 'Finding a walking route…'
+        : optimizeNote?.key === baseKey
+          ? optimizeNote.text
+          : hint({
+              mode,
+              dotCount: dots.length,
+              hasStart: start !== null,
+              hasEnd: end !== null,
+              bufferMeters: settings.bufferMeters,
+              layout,
+            }))
 
   // On a laptop, ⌘Z / Ctrl+Z removes the last dot (but not while typing in a field).
   useEffect(() => {
@@ -189,6 +283,22 @@ export default function App() {
         settings={settings}
         onSettingsChange={setSettings}
         specialInData={specialInData}
+        pace={pace}
+        onPaceChange={setPace}
+        optimize={{
+          onStart: activeVias ? undefined : startOptimize,
+          disabledReason: optimizeDisabledReason,
+          progress: optimizeProgress,
+          onCancel: () => optimizeController.current?.abort(),
+          applied:
+            activeVias && optimized && result && route
+              ? {
+                  fewer: optimized.before.signals - result.totals.total,
+                  extraMeters: route.distanceMeters - optimized.before.distanceMeters,
+                }
+              : null,
+          onUndo: () => setOptimized(null),
+        }}
       />
     </div>
   )

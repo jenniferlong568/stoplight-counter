@@ -1,5 +1,6 @@
 import type { LonLat } from './routing'
 import type { Place } from './geocoding'
+import { isValidPace, type Pace } from './pace'
 
 export type Mode = 'addresses' | 'draw'
 
@@ -15,6 +16,8 @@ export interface SavedState {
   start: Place | null
   end: Place | null
   settings: Settings
+  /** The runner's predicted pace; null until they enter one. */
+  pace: Pace | null
 }
 
 export const BUFFER_MIN = 10
@@ -26,6 +29,7 @@ export const DEFAULT_STATE: SavedState = {
   start: null,
   end: null,
   settings: { bufferMeters: 20, includeSpecial: false },
+  pace: null,
 }
 
 const KEY = 'stoplight-counter:v1'
@@ -63,6 +67,7 @@ export function loadState(storage: Pick<Storage, 'getItem'> | undefined): SavedS
     unknown
   >
   const buffer = settings.bufferMeters
+  const pace = raw.pace
   return {
     mode: raw.mode === 'draw' || raw.mode === 'addresses' ? raw.mode : DEFAULT_STATE.mode,
     dots: Array.isArray(raw.dots) ? raw.dots.filter(isLonLat).slice(0, MAX_DOTS) : [],
@@ -76,6 +81,7 @@ export function loadState(storage: Pick<Storage, 'getItem'> | undefined): SavedS
           : DEFAULT_STATE.settings.bufferMeters,
       includeSpecial: settings.includeSpecial === true,
     },
+    pace: isValidPace(pace) ? { secondsPerUnit: Math.round(pace.secondsPerUnit), unit: pace.unit } : null,
   }
 }
 

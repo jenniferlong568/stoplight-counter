@@ -98,6 +98,7 @@ describe('saved state', () => {
       start: { label: 'Central Square', detail: 'Cambridge', coordinates: [-71.104, 42.3655] },
       end: null,
       settings: { bufferMeters: 30, includeSpecial: true },
+      pace: { secondsPerUnit: 570, unit: 'mi' },
     }
     saveState(storage, state)
     expect(loadState(storage)).toEqual(state)
@@ -117,6 +118,7 @@ describe('saved state', () => {
           dots: [[-71.1, 42.37], ['x', 1], [500, 42], null],
           start: { label: 'No coordinates', detail: '' },
           settings: { bufferMeters: 9999 },
+          pace: { secondsPerUnit: 3, unit: 'mi' },
         }),
     }
     expect(loadState(storage)).toEqual({

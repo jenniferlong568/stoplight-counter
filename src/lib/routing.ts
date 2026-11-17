@@ -49,3 +49,25 @@ export const osrmFoot: Router = async (waypoints, signal) => {
 
 /** The one routing function the app uses. Swap the implementation here. */
 export const routeThrough: Router = osrmFoot
+
+/** Every route in an OSRM answer: the best one first, then any alternatives. */
+export function parseOsrmAll(body: OsrmResponse): RouteResult[] {
+  const best = parseOsrm(body)
+  const rest = (body.routes ?? []).slice(1).map(({ geometry }) => ({
+    line: geometry,
+    distanceMeters: length(feature(geometry), { units: 'kilometers' }) * 1000,
+  }))
+  return [best, ...rest]
+}
+
+/** A route between two points plus up to `count` other ways to get there. */
+export type AlternativesRouter = (from: LonLat, to: LonLat, count: number, signal?: AbortSignal) => Promise<RouteResult[]>
+
+export const osrmFootAlternatives: AlternativesRouter = async (from, to, count, signal) => {
+  const coords = [from, to].map(([lon, lat]) => `${lon.toFixed(6)},${lat.toFixed(6)}`).join(';')
+  const url = `${OSRM_FOOT_URL}/${coords}?overview=full&geometries=geojson&alternatives=${count}`
+  const body = await fetchJson('routing', url, { signal }, [400])
+  return parseOsrmAll(body as OsrmResponse)
+}
+
+export const routeAlternatives: AlternativesRouter = osrmFootAlternatives
