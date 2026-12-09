@@ -110,7 +110,7 @@ export function BottomSheet({
             <circle cx="16" cy="16" r="4" fill="#f59e0b" />
             <circle cx="16" cy="24" r="4" fill="#16a34a" />
           </svg>
-          Stoplight Counter
+          Stop Running
         </h1>
       ) : (
         <button

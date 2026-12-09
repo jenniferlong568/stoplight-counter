@@ -1,4 +1,4 @@
-# Stoplight Counter
+# Stop Running
 
 A mobile-first web app for runners in Cambridge and Somerville, MA. Enter a route — two
 addresses, or dots tapped on the map — and it counts the traffic signals along it.
