@@ -19,6 +19,7 @@ import { formatDistance, pinLabels } from '../lib/format'
 import type { Layout } from '../lib/layout'
 import type { CenterRequest, Fix } from '../lib/geolocation'
 import { escapeHtml, TILES, type Landmarks } from '../lib/landmarks'
+import type { ConstructionFeature } from '../lib/construction'
 
 // Between Union Square and Inman Square.
 const CENTER: [number, number] = [42.3765, -71.0975]
@@ -68,6 +69,11 @@ function landmarkIcon(name: string, kind: string): L.DivIcon {
   return icon
 }
 
+function constructionPopup(p: ConstructionFeature['properties']): string {
+  const link = p.link ? `<br><a href="${escapeHtml(p.link)}" target="_blank" rel="noreferrer">Project page</a>` : ''
+  return `<strong>🚧 ${escapeHtml(p.name)}</strong>${p.where ? `<br>${escapeHtml(p.where)}` : ''}<br><span class="muted">${p.city}</span>${link}`
+}
+
 const HERE_ICON = L.divIcon({ className: 'here-dot', html: '<span></span>', iconSize: [20, 20] })
 
 /** Moves the map to the runner each time they tap the location button. */
@@ -110,6 +116,8 @@ interface Props {
   /** Plain basemap with only the landmarks labelled. */
   simpleMap: boolean
   landmarks: Landmarks | null
+  /** Streets with construction; null hides them. */
+  construction: ConstructionFeature[] | null
 }
 
 export function MapView({
@@ -126,6 +134,7 @@ export function MapView({
   centerOn,
   simpleMap,
   landmarks,
+  construction,
 }: Props) {
   const tiles = simpleMap ? TILES.simple : TILES.full
   const labels = pinLabels(intersections)
@@ -166,6 +175,19 @@ export function MapView({
       )}
       {onAdd && <ClickToAdd onAdd={onAdd} />}
       <ResizeOnLayout layout={layout} />
+      {construction && construction.length > 0 && (
+        <GeoJSON
+          // While drawing, taps must reach the map to add dots, so the lines don't take them.
+          key={`construction-${construction.length}-${onAdd ? 'draw' : 'view'}`}
+          data={{ type: 'FeatureCollection', features: construction } as FeatureCollection}
+          interactive={!onAdd}
+          style={{ color: '#ea580c', weight: 6, opacity: 0.85, dashArray: '8 6', lineCap: 'butt' }}
+          onEachFeature={(feature, layer) => {
+            const p = (feature as ConstructionFeature).properties
+            layer.bindPopup(constructionPopup(p))
+          }}
+        />
+      )}
       {fitToRoute && <FitToRoute route={route} layout={layout} />}
       <CenterOn request={centerOn} />
       {here && (

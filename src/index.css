@@ -482,6 +482,46 @@ body,
   color: #7f1d1d;
 }
 
+/* Construction on the route */
+.construction-alert {
+  margin: 10px 0 0;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: #ffedd5;
+  color: #7c2d12;
+  font-size: 14px;
+}
+.construction-alert ul {
+  margin: 6px 0 0;
+  padding-left: 18px;
+}
+.construction-alert li + li {
+  margin-top: 2px;
+}
+.construction-alert .muted {
+  color: #9a3412;
+}
+.construction-compact {
+  margin: 4px 0 0;
+  font-size: 14px;
+  font-weight: 700;
+  color: #c2410c;
+}
+
+/* Construction: legend swatch matching the orange dashed lines on the map */
+.construction-swatch {
+  display: inline-block;
+  width: 26px;
+  height: 6px;
+  margin: 0 2px 2px;
+  vertical-align: middle;
+  background: repeating-linear-gradient(90deg, #ea580c 0 8px, transparent 8px 13px);
+  border-radius: 1px;
+}
+.leaflet-popup-content .muted {
+  font-size: 13px;
+}
+
 /* Phones pinch to zoom, so the +/- buttons just cover the map */
 .layout-mobile .leaflet-control-zoom {
   display: none;

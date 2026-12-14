@@ -21,6 +21,11 @@ Processed data in /public/data. No backend unless CORS forces a tiny proxy.
 - Simple map (Settings): Esri World_Light_Gray_Base tiles (no key; CARTO's no-label tiles now need
   one) plus our own landmark labels from public/data/landmarks.geojson, built by
   `npm run landmarks` from Wikidata IDs listed in scripts/lib/landmarks.ts (one SPARQL request).
+- Construction (Settings toggle, fetched live on first use, src/lib/construction.ts):
+  Cambridge DPW "Five Year Street Construction Plan" ArcGIS layer
+  (gisserver.cambridgema.gov/.../DPWAGOLLayers/MapServer/0, YearProposed = current year);
+  Somerville Pavement and Sidewalk Management Program layer on ArcGIS Online, rows with
+  PlannedPavingYear = 'Street under contract'. somervillema.gov/construction itself has no data feed.
 - App font is Atkinson Hyperlegible everywhere, including the map; self-hosted via @fontsource/atkinson-hyperlegible (imported in src/main.tsx), not Google Fonts.
 
 ## Rules

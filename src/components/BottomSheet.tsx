@@ -6,6 +6,7 @@ import { BUFFER_MAX, BUFFER_MIN, type Mode, type Settings } from '../lib/storage
 import { formatDuration, LIGHT_WAIT_SECONDS, runSeconds, type Pace } from '../lib/pace'
 import { PaceInput } from './PaceInput'
 import { MOOD_LINE, routeMood, type Mood } from '../lib/mood'
+import type { ConstructionHit } from '../lib/constructionOnRoute'
 import { FavoritesPanel } from './FavoritesPanel'
 import type { Favorite } from '../lib/favorites'
 
@@ -65,6 +66,8 @@ interface Props {
   onLocate: () => void
   /** True while the location dot is showing. */
   locating: boolean
+  /** Construction the route runs along (empty when none, or when construction is off). */
+  constructionHits: ConstructionHit[]
 }
 
 /** A small traffic light with the lamp for this route lit. */
@@ -120,6 +123,7 @@ export function BottomSheet({
   onDeleteFavorite,
   onLocate,
   locating,
+  constructionHits,
 }: Props) {
   const desktop = layout === 'desktop'
   // The sidebar always stays open; a collapsed phone sheet re-opens if you widen the window.
@@ -267,6 +271,17 @@ export function BottomSheet({
               <span className="muted"> (only major landmarks)</span>
             </span>
           </label>
+          <label className="toggle setting">
+            <input
+              type="checkbox"
+              checked={settings.showConstruction}
+              onChange={(e) => onSettingsChange({ ...settings, showConstruction: e.target.checked })}
+            />
+            <span>
+              Show construction <span className="construction-swatch" aria-hidden="true" />
+              <span className="muted"> (this year's street work in both cities; tap a line for details)</span>
+            </span>
+          </label>
         </div>
       )}
 
@@ -293,6 +308,10 @@ export function BottomSheet({
           </div>
         )}
       </div>
+
+      {!open && constructionHits.length > 0 && (
+        <p className="construction-compact">🚧 Runs along {plural(constructionHits.length, 'construction zone')}</p>
+      )}
 
       {!open && (
         <p className="status status-compact" role="status">
@@ -360,6 +379,24 @@ export function BottomSheet({
             >
               Optimize to avoid stoplights
             </button>
+          )}
+          {constructionHits.length > 0 && (
+            <div className="construction-alert" role="status">
+              <strong>🚧 Your route runs along {plural(constructionHits.length, 'construction zone')}</strong>
+              <ul>
+                {constructionHits.slice(0, 4).map((h) => (
+                  <li key={`${h.city}|${h.name}|${h.where}`}>
+                    {h.where || h.name}
+                    <span className="muted">
+                      {' '}
+                      · {h.where ? `${h.name} · ` : ''}
+                      {formatDistance(h.meters).mi}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+              {constructionHits.length > 4 && <span className="muted">and {constructionHits.length - 4} more</span>}
+            </div>
           )}
           {warning && (
             <p className="warning" role="alert">

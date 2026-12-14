@@ -16,6 +16,8 @@ import { hint } from './lib/hint'
 import { useLayout } from './lib/layout'
 import { useGeolocation } from './lib/geolocation'
 import type { Landmarks } from './lib/landmarks'
+import { loadConstruction, type ConstructionFeature } from './lib/construction'
+import { constructionOnRoute } from './lib/constructionOnRoute'
 import { addFavorite, loadFavorites, newId, saveFavorites, suggestName, type Favorite } from './lib/favorites'
 
 const DATA_URL = `${import.meta.env.BASE_URL}data/`
@@ -36,6 +38,8 @@ export default function App() {
   const [boundaries, setBoundaries] = useState<FeatureCollection<MultiPolygon> | null>(null)
   const [dataError, setDataError] = useState<string | null>(null)
   const [landmarks, setLandmarks] = useState<Landmarks | null>(null)
+  const [construction, setConstruction] = useState<ConstructionFeature[] | null>(null)
+  const [constructionNote, setConstructionNote] = useState<string | null>(null)
   const [route, setRoute] = useState<RouteResult | null>(null)
   const [routing, setRouting] = useState(false)
   const [routeError, setRouteError] = useState<string | null>(null)
@@ -72,6 +76,35 @@ export default function App() {
       .then((fc) => setLandmarks(fc as Landmarks))
       .catch(() => {})
   }, [])
+
+  // Construction is fetched the first time it's switched on, then kept for the visit.
+  const wantConstruction = settings.showConstruction
+  const haveConstruction = construction !== null
+  useEffect(() => {
+    if (!wantConstruction || haveConstruction) return
+    const controller = new AbortController()
+    setConstructionNote('Loading construction…')
+    loadConstruction(new Date().getFullYear(), controller.signal).then(({ features, failed }) => {
+      if (controller.signal.aborted) return
+      setConstruction(features)
+      setConstructionNote(
+        failed.length === 2
+          ? "Couldn't load construction right now. Turn it off and on to try again."
+          : failed.length === 1
+            ? `Couldn't load ${failed[0]}'s construction right now; showing the other city.`
+            : null,
+      )
+      if (failed.length === 2) setConstruction(null)
+    })
+    return () => controller.abort()
+  }, [wantConstruction, haveConstruction])
+
+  // A passing note: clear it after a few seconds.
+  useEffect(() => {
+    if (!constructionNote || constructionNote.startsWith('Loading')) return
+    const t = setTimeout(() => setConstructionNote(null), 8000)
+    return () => clearTimeout(t)
+  }, [constructionNote])
 
   useEffect(() => {
     saveState(browserStorage(), { mode, dots, loop, start, end, settings, pace })
@@ -151,6 +184,11 @@ export default function App() {
           })
         : null,
     [route, signals, settings],
+  )
+
+  const constructionHits = useMemo(
+    () => (route && construction && settings.showConstruction ? constructionOnRoute(route.line, construction) : []),
+    [route, construction, settings.showConstruction],
   )
 
   const warning = useMemo(() => {
@@ -266,6 +304,7 @@ export default function App() {
     dataError ??
     routeError ??
     location.error ??
+    (settings.showConstruction ? constructionNote : null) ??
     (optimizeProgress
       ? `Looking for quieter streets nearby… (${optimizeProgress[0]} of ${optimizeProgress[1]})`
       : routing
@@ -325,6 +364,7 @@ export default function App() {
         centerOn={location.centerOn}
         simpleMap={settings.simpleMap}
         landmarks={landmarks}
+        construction={settings.showConstruction ? construction : null}
       />
       {!drawing &&
         !desktop &&
@@ -408,6 +448,7 @@ export default function App() {
         onDeleteFavorite={(id) => setFavorites((list) => list.filter((f) => f.id !== id))}
         onLocate={location.locate}
         locating={location.watching}
+        constructionHits={constructionHits}
       />
     </div>
   )

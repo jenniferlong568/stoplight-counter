@@ -9,6 +9,8 @@ export interface Settings {
   includeSpecial: boolean
   /** A plain map with only major landmarks labelled. */
   simpleMap: boolean
+  /** Show streets with construction in both cities. */
+  showConstruction: boolean
 }
 
 export interface SavedState {
@@ -30,7 +32,7 @@ export const DEFAULT_STATE: SavedState = {
   loop: false,
   start: null,
   end: null,
-  settings: { bufferMeters: 20, includeSpecial: false, simpleMap: false },
+  settings: { bufferMeters: 20, includeSpecial: false, simpleMap: false, showConstruction: false },
   pace: null,
 }
 
@@ -83,6 +85,7 @@ export function loadState(storage: Pick<Storage, 'getItem'> | undefined): SavedS
           : DEFAULT_STATE.settings.bufferMeters,
       includeSpecial: settings.includeSpecial === true,
       simpleMap: settings.simpleMap === true,
+      showConstruction: settings.showConstruction === true,
     },
     pace: isValidPace(pace) ? { secondsPerUnit: Math.round(pace.secondsPerUnit), unit: pace.unit } : null,
   }
