@@ -5,6 +5,7 @@ import type { Layout } from '../lib/layout'
 import { BUFFER_MAX, BUFFER_MIN, type Mode, type Settings } from '../lib/storage'
 import { formatDuration, LIGHT_WAIT_SECONDS, runSeconds, type Pace } from '../lib/pace'
 import { PaceInput } from './PaceInput'
+import { MOOD_LINE, routeMood, type Mood } from '../lib/mood'
 import { FavoritesPanel } from './FavoritesPanel'
 import type { Favorite } from '../lib/favorites'
 
@@ -66,6 +67,23 @@ interface Props {
   locating: boolean
 }
 
+/** A small traffic light with the lamp for this route lit. */
+function MoodLight({ mood }: { mood: Mood | null }) {
+  const lamps: [Mood, number, string][] = [
+    ['red', 8, '#dc2626'],
+    ['amber', 18, '#f59e0b'],
+    ['green', 28, '#16a34a'],
+  ]
+  return (
+    <svg className="mood-light" viewBox="0 0 20 36" width="20" height="36" aria-hidden="true">
+      <rect x="1" y="1" width="18" height="34" rx="6" fill="#1e293b" />
+      {lamps.map(([m, cy, color]) => (
+        <circle key={m} className={m === mood ? 'lamp on' : 'lamp'} cx="10" cy={cy} r="4.2" fill={m === mood ? color : '#475569'} />
+      ))}
+    </svg>
+  )
+}
+
 function plural(n: number, word: string) {
   return `${n} ${word}${n === 1 ? '' : 's'}`
 }
@@ -124,6 +142,7 @@ export function BottomSheet({
   const labels = pinLabels(intersections)
   const runTime = pace && distanceMeters !== null ? runSeconds(distanceMeters, pace) : null
   const lights = totals?.total ?? 0
+  const mood = totals && distanceMeters !== null ? routeMood(totals.total, distanceMeters) : null
 
   return (
     <section
@@ -258,8 +277,12 @@ export function BottomSheet({
       )}
 
       <div className="summary">
-        <div className="total">
-          <span className="total-number">{totals ? totals.total : '–'}</span>
+        <div className={`total ${mood ? `mood-${mood}` : ''}`}>
+          <MoodLight mood={mood} />
+          {/* key: a new count remounts the number, which replays its little bounce */}
+          <span key={totals ? totals.total : 'none'} className="total-number">
+            {totals ? totals.total : '–'}
+          </span>
           <span className="total-label">{totals?.total === 1 ? 'stoplight' : 'stoplights'}</span>
         </div>
         {distance && (
@@ -279,6 +302,7 @@ export function BottomSheet({
 
       {open && (
         <>
+          {mood && <p className={`mood-line mood-${mood}`}>{MOOD_LINE[mood]}</p>}
           {totals && (
             <p className="breakdown">
               Cambridge {totals.byCity.Cambridge} · Somerville {totals.byCity.Somerville}
@@ -305,7 +329,7 @@ export function BottomSheet({
           {optimize.applied ? (
             <div className="optimize-applied" role="status">
               <span>
-                <strong>Optimized:</strong> {plural(optimize.applied.fewer, 'fewer stoplight')}
+                <strong>Dodged {plural(optimize.applied.fewer, 'stoplight')}!</strong>
                 <span className="muted">
                   {' '}
                   · {optimize.applied.extraMeters >= 0 ? '+' : '−'}
