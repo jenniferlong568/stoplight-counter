@@ -21,7 +21,7 @@ Processed data in /public/data. No backend unless CORS forces a tiny proxy.
 - Simple map (Settings): Esri World_Light_Gray_Base tiles (no key; CARTO's no-label tiles now need
   one) plus our own landmark labels from public/data/landmarks.geojson, built by
   `npm run landmarks` from Wikidata IDs listed in scripts/lib/landmarks.ts (one SPARQL request).
-- App font is Times New Roman everywhere, including the map.
+- App font is Atkinson Hyperlegible everywhere, including the map; self-hosted via @fontsource/atkinson-hyperlegible (imported in src/main.tsx), not Google Fonts.
 
 ## Rules
 - Work one phase at a time; stop and report when a phase is done.
