@@ -18,6 +18,7 @@ import type { LonLat, RouteResult } from '../lib/routing'
 import { formatDistance, pinLabels } from '../lib/format'
 import type { Layout } from '../lib/layout'
 import type { CenterRequest, Fix } from '../lib/geolocation'
+import { escapeHtml, TILES, type Landmarks } from '../lib/landmarks'
 
 // Between Union Square and Inman Square.
 const CENTER: [number, number] = [42.3765, -71.0975]
@@ -55,6 +56,16 @@ function FitToRoute({ route, layout }: { route: RouteResult | null; layout: Layo
     map.fitBounds(bounds, { ...padding, maxZoom: 17 })
   }, [map, route, layout])
   return null
+}
+
+function landmarkIcon(name: string, kind: string): L.DivIcon {
+  const key = `landmark|${kind}|${name}`
+  let icon = iconCache.get(key)
+  if (!icon) {
+    icon = L.divIcon({ className: `landmark landmark-${kind}`, html: `<span>${escapeHtml(name)}</span>`, iconSize: [0, 0] })
+    iconCache.set(key, icon)
+  }
+  return icon
 }
 
 const HERE_ICON = L.divIcon({ className: 'here-dot', html: '<span></span>', iconSize: [20, 20] })
@@ -96,6 +107,9 @@ interface Props {
   /** The runner's location, shown as a pulsing dot. */
   here: Fix | null
   centerOn: CenterRequest | null
+  /** Plain basemap with only the landmarks labelled. */
+  simpleMap: boolean
+  landmarks: Landmarks | null
 }
 
 export function MapView({
@@ -110,7 +124,10 @@ export function MapView({
   layout,
   here,
   centerOn,
+  simpleMap,
+  landmarks,
 }: Props) {
+  const tiles = simpleMap ? TILES.simple : TILES.full
   const labels = pinLabels(intersections)
   return (
     <MapContainer
@@ -120,11 +137,25 @@ export function MapView({
       doubleClickZoom={false}
       attributionControl={false}
     >
+      {/* key: Leaflet won't swap a tile layer's URL in place, so switching remounts it */}
       <TileLayer
-        url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
-        attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
-        maxZoom={19}
+        key={simpleMap ? 'simple' : 'full'}
+        url={tiles.url}
+        attribution={tiles.attribution}
+        maxZoom={tiles.maxZoom}
+        maxNativeZoom={tiles.maxNativeZoom}
       />
+      {simpleMap &&
+        landmarks?.features.map((f) => (
+          <Marker
+            key={f.properties.name}
+            position={[f.geometry.coordinates[1], f.geometry.coordinates[0]]}
+            icon={landmarkIcon(f.properties.name, f.properties.kind)}
+            interactive={false}
+            keyboard={false}
+            zIndexOffset={-1000}
+          />
+        ))}
       <AttributionControl position="topright" />
       {boundaries && (
         <GeoJSON

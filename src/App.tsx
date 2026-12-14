@@ -15,6 +15,7 @@ import { browserStorage, loadState, saveState, type Mode, type Settings } from '
 import { hint } from './lib/hint'
 import { useLayout } from './lib/layout'
 import { useGeolocation } from './lib/geolocation'
+import type { Landmarks } from './lib/landmarks'
 import { addFavorite, loadFavorites, newId, saveFavorites, suggestName, type Favorite } from './lib/favorites'
 
 const DATA_URL = `${import.meta.env.BASE_URL}data/`
@@ -34,6 +35,7 @@ export default function App() {
   const [signals, setSignals] = useState<Signal[]>([])
   const [boundaries, setBoundaries] = useState<FeatureCollection<MultiPolygon> | null>(null)
   const [dataError, setDataError] = useState<string | null>(null)
+  const [landmarks, setLandmarks] = useState<Landmarks | null>(null)
   const [route, setRoute] = useState<RouteResult | null>(null)
   const [routing, setRouting] = useState(false)
   const [routeError, setRouteError] = useState<string | null>(null)
@@ -65,6 +67,10 @@ export default function App() {
     fetchJson('data', DATA_URL + 'boundaries.geojson')
       .then((fc) => setBoundaries(fc as FeatureCollection<MultiPolygon>))
       .catch((e: unknown) => setDataError(friendlyMessage(e, 'data')))
+    // Only the simple map uses these; without them it is just a plainer map, so no error.
+    fetchJson('data', DATA_URL + 'landmarks.geojson')
+      .then((fc) => setLandmarks(fc as Landmarks))
+      .catch(() => {})
   }, [])
 
   useEffect(() => {
@@ -297,7 +303,7 @@ export default function App() {
   )
 
   return (
-    <div className={`app mode-${mode} layout-${layout}`}>
+    <div className={`app mode-${mode} layout-${layout}${settings.simpleMap ? ' map-simple' : ''}`}>
       <MapView
         dots={drawing ? dots : places.map((p) => p.coordinates)}
         dotLabels={drawing ? undefined : [start ? 'A' : 'B', 'B']}
@@ -317,6 +323,8 @@ export default function App() {
         layout={layout}
         here={location.fix}
         centerOn={location.centerOn}
+        simpleMap={settings.simpleMap}
+        landmarks={landmarks}
       />
       {!drawing &&
         !desktop &&

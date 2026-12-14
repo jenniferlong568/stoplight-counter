@@ -1,0 +1,271 @@
+{
+ "type": "FeatureCollection",
+ "features": [
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -71.118889,
+     42.373611
+    ]
+   },
+   "properties": {
+    "name": "Harvard Square",
+    "kind": "square"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -71.105669,
+     42.365112
+    ]
+   },
+   "properties": {
+    "name": "Central Square",
+    "kind": "square"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -71.084167,
+     42.362222
+    ]
+   },
+   "properties": {
+    "name": "Kendall Square",
+    "kind": "square"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -71.100833,
+     42.373722
+    ]
+   },
+   "properties": {
+    "name": "Inman Square",
+    "kind": "square"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -71.1194,
+     42.3886
+    ]
+   },
+   "properties": {
+    "name": "Porter Square",
+    "kind": "square"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -71.12226,
+     42.39638
+    ]
+   },
+   "properties": {
+    "name": "Davis Square",
+    "kind": "square"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -71.0964,
+     42.3797
+    ]
+   },
+   "properties": {
+    "name": "Union Square",
+    "kind": "square"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -71.1272,
+     42.4033
+    ]
+   },
+   "properties": {
+    "name": "Teele Square",
+    "kind": "square"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -71.1117,
+     42.3997
+    ]
+   },
+   "properties": {
+    "name": "Ball Square",
+    "kind": "square"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -71.1044,
+     42.3974
+    ]
+   },
+   "properties": {
+    "name": "Magoun Square",
+    "kind": "square"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -71.080556,
+     42.393056
+    ]
+   },
+   "properties": {
+    "name": "Assembly Square",
+    "kind": "square"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -71.076667,
+     42.370833
+    ]
+   },
+   "properties": {
+    "name": "Lechmere",
+    "kind": "square"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -71.15,
+     42.3833
+    ]
+   },
+   "properties": {
+    "name": "Fresh Pond",
+    "kind": "water"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -71.136,
+     42.389
+    ]
+   },
+   "properties": {
+    "name": "Danehy Park",
+    "kind": "park"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -71.1205,
+     42.3765
+    ]
+   },
+   "properties": {
+    "name": "Cambridge Common",
+    "kind": "park"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -71.111944,
+     42.353889
+    ]
+   },
+   "properties": {
+    "name": "Magazine Beach",
+    "kind": "park"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -71.11724,
+     42.37445
+    ]
+   },
+   "properties": {
+    "name": "Harvard Yard",
+    "kind": "campus"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -71.091944,
+     42.359722
+    ]
+   },
+   "properties": {
+    "name": "MIT",
+    "kind": "campus"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -71.11982,
+     42.406949
+    ]
+   },
+   "properties": {
+    "name": "Tufts",
+    "kind": "campus"
+   }
+  }
+ ]
+}

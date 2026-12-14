@@ -18,6 +18,10 @@ Processed data in /public/data. No backend unless CORS forces a tiny proxy.
   policy forbids client-side autocomplete. Routing: OSRM foot profile on routing.openstreetmap.de
   (the project-osrm.org demo is car-only). Each behind one swappable function
   (src/lib/geocoding.ts, src/lib/routing.ts).
+- Simple map (Settings): Esri World_Light_Gray_Base tiles (no key; CARTO's no-label tiles now need
+  one) plus our own landmark labels from public/data/landmarks.geojson, built by
+  `npm run landmarks` from Wikidata IDs listed in scripts/lib/landmarks.ts (one SPARQL request).
+- App font is Times New Roman everywhere, including the map.
 
 ## Rules
 - Work one phase at a time; stop and report when a phase is done.

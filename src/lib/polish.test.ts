@@ -97,7 +97,7 @@ describe('saved state', () => {
       loop: true,
       start: { label: 'Central Square', detail: 'Cambridge', coordinates: [-71.104, 42.3655] },
       end: null,
-      settings: { bufferMeters: 30, includeSpecial: true },
+      settings: { bufferMeters: 30, includeSpecial: true, simpleMap: true },
       pace: { secondsPerUnit: 570, unit: 'mi' },
     }
     saveState(storage, state)
@@ -124,7 +124,7 @@ describe('saved state', () => {
     expect(loadState(storage)).toEqual({
       ...DEFAULT_STATE,
       dots: [[-71.1, 42.37]],
-      settings: { bufferMeters: 50, includeSpecial: false },
+      settings: { bufferMeters: 50, includeSpecial: false, simpleMap: false },
     })
   })
 

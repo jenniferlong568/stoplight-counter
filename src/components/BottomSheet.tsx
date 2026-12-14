@@ -237,6 +237,17 @@ export function BottomSheet({
               <span className="muted"> ({specialInData} in the data)</span>
             </span>
           </label>
+          <label className="toggle setting">
+            <input
+              type="checkbox"
+              checked={settings.simpleMap}
+              onChange={(e) => onSettingsChange({ ...settings, simpleMap: e.target.checked })}
+            />
+            <span>
+              Simple map
+              <span className="muted"> (only major landmarks)</span>
+            </span>
+          </label>
         </div>
       )}
 

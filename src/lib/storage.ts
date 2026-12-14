@@ -7,6 +7,8 @@ export type Mode = 'addresses' | 'draw'
 export interface Settings {
   bufferMeters: number
   includeSpecial: boolean
+  /** A plain map with only major landmarks labelled. */
+  simpleMap: boolean
 }
 
 export interface SavedState {
@@ -28,7 +30,7 @@ export const DEFAULT_STATE: SavedState = {
   loop: false,
   start: null,
   end: null,
-  settings: { bufferMeters: 20, includeSpecial: false },
+  settings: { bufferMeters: 20, includeSpecial: false, simpleMap: false },
   pace: null,
 }
 
@@ -80,6 +82,7 @@ export function loadState(storage: Pick<Storage, 'getItem'> | undefined): SavedS
           ? Math.min(BUFFER_MAX, Math.max(BUFFER_MIN, Math.round(buffer)))
           : DEFAULT_STATE.settings.bufferMeters,
       includeSpecial: settings.includeSpecial === true,
+      simpleMap: settings.simpleMap === true,
     },
     pace: isValidPace(pace) ? { secondsPerUnit: Math.round(pace.secondsPerUnit), unit: pace.unit } : null,
   }
