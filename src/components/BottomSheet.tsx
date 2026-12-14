@@ -5,6 +5,8 @@ import type { Layout } from '../lib/layout'
 import { BUFFER_MAX, BUFFER_MIN, type Mode, type Settings } from '../lib/storage'
 import { formatDuration, LIGHT_WAIT_SECONDS, runSeconds, type Pace } from '../lib/pace'
 import { PaceInput } from './PaceInput'
+import { FavoritesPanel } from './FavoritesPanel'
+import type { Favorite } from '../lib/favorites'
 
 export interface OptimizeUi {
   /** Starts the search; omit when there's no route to optimize. */
@@ -49,6 +51,19 @@ interface Props {
   pace: Pace | null
   onPaceChange: (pace: Pace | null) => void
   optimize: OptimizeUi
+  /** Phone only: whether the sheet is expanded. The sidebar is always open. */
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  favorites: Favorite[]
+  /** Name to offer for the current route; null when there's nothing to save. */
+  suggestedFavoriteName: string | null
+  onSaveFavorite: (name: string) => void
+  onLoadFavorite: (favorite: Favorite) => void
+  onDeleteFavorite: (id: string) => void
+  /** Show the runner's location and move the map there. */
+  onLocate: () => void
+  /** True while the location dot is showing. */
+  locating: boolean
 }
 
 function plural(n: number, word: string) {
@@ -78,13 +93,26 @@ export function BottomSheet({
   pace,
   onPaceChange,
   optimize,
+  open: openProp,
+  onOpenChange,
+  favorites,
+  suggestedFavoriteName,
+  onSaveFavorite,
+  onLoadFavorite,
+  onDeleteFavorite,
+  onLocate,
+  locating,
 }: Props) {
   const desktop = layout === 'desktop'
-  const [openState, setOpen] = useState(true)
   // The sidebar always stays open; a collapsed phone sheet re-opens if you widen the window.
-  const open = desktop || openState
+  const open = desktop || openProp
   const [showList, setShowList] = useState(desktop)
-  const [showSettings, setShowSettings] = useState(false)
+  const [panel, setPanel] = useState<'settings' | 'favorites' | null>(null)
+  const togglePanel = (which: 'settings' | 'favorites') => {
+    const showing = open && panel === which
+    setPanel(showing ? null : which)
+    if (!showing) onOpenChange(true)
+  }
   const distance = distanceMeters === null ? null : formatDistance(distanceMeters)
   const special =
     totals && !settings.includeSpecial
@@ -115,40 +143,75 @@ export function BottomSheet({
       ) : (
         <button
           className="sheet-handle"
-          onClick={() => setOpen(!open)}
+          onClick={() => onOpenChange(!open)}
           aria-expanded={open}
           aria-label={open ? 'Collapse panel' : 'Expand panel'}
         />
       )}
 
-      {open && (
-        <div className="sheet-top">
-          <div className="mode-toggle" role="group" aria-label="How to enter a route">
-            {(['addresses', 'draw'] as const).map((m) => (
-              <button key={m} aria-pressed={mode === m} onClick={() => onModeChange(m)}>
-                {m === 'addresses' ? 'Addresses' : 'Draw'}
-              </button>
-            ))}
-          </div>
-          <button
-            className="settings-button"
-            aria-label="Settings"
-            aria-expanded={showSettings}
-            aria-controls="settings-panel"
-            onClick={() => setShowSettings(!showSettings)}
-          >
-            <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
-              <path
-                fill="currentColor"
-                d="M19.4 13a7.6 7.6 0 0 0 0-2l2.1-1.6-2-3.5-2.5 1a7.4 7.4 0 0 0-1.7-1L15 3.3h-4l-.4 2.6a7.4 7.4 0 0 0-1.7 1l-2.5-1-2 3.5L6.6 11a7.6 7.6 0 0 0 0 2l-2.1 1.6 2 3.5 2.5-1a7.4 7.4 0 0 0 1.7 1l.4 2.6h4l.4-2.6a7.4 7.4 0 0 0 1.7-1l2.5 1 2-3.5ZM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7Z"
-                transform="translate(-1 0)"
-              />
-            </svg>
-          </button>
+      <div className="sheet-top">
+        <div className="mode-toggle" role="group" aria-label="How to enter a route">
+          {(['addresses', 'draw'] as const).map((m) => (
+            <button key={m} aria-pressed={mode === m} onClick={() => onModeChange(m)}>
+              {m === 'addresses' ? 'Addresses' : 'Draw'}
+            </button>
+          ))}
         </div>
+        <button
+          className={`settings-button ${locating ? 'locating' : ''}`}
+          aria-label="Show my location"
+          title="Show my location"
+          onClick={onLocate}
+        >
+          <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+            <path fill="currentColor" d="M21 3 3 10.5v1l7 2.5 2.5 7h1Z" />
+          </svg>
+        </button>
+        <button
+          className="settings-button"
+          aria-label="Favorite runs"
+          aria-expanded={open && panel === 'favorites'}
+          aria-controls="favorites-panel"
+          onClick={() => togglePanel('favorites')}
+        >
+          <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+            <path
+              fill="currentColor"
+              d="m12 2.8 2.8 5.9 6.4.8-4.7 4.4 1.2 6.4L12 17.2l-5.7 3.1 1.2-6.4-4.7-4.4 6.4-.8Z"
+            />
+          </svg>
+        </button>
+        <button
+          className="settings-button"
+          aria-label="Settings"
+          aria-expanded={open && panel === 'settings'}
+          aria-controls="settings-panel"
+          onClick={() => togglePanel('settings')}
+        >
+          <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+            <path
+              fill="currentColor"
+              d="M19.4 13a7.6 7.6 0 0 0 0-2l2.1-1.6-2-3.5-2.5 1a7.4 7.4 0 0 0-1.7-1L15 3.3h-4l-.4 2.6a7.4 7.4 0 0 0-1.7 1l-2.5-1-2 3.5L6.6 11a7.6 7.6 0 0 0 0 2l-2.1 1.6 2 3.5 2.5-1a7.4 7.4 0 0 0 1.7 1l.4 2.6h4l.4-2.6a7.4 7.4 0 0 0 1.7-1l2.5 1 2-3.5ZM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7Z"
+              transform="translate(-1 0)"
+            />
+          </svg>
+        </button>
+      </div>
+
+      {open && panel === 'favorites' && (
+        <FavoritesPanel
+          favorites={favorites}
+          suggestedName={suggestedFavoriteName}
+          onSave={onSaveFavorite}
+          onLoad={(f) => {
+            setPanel(null)
+            onLoadFavorite(f)
+          }}
+          onDelete={onDeleteFavorite}
+        />
       )}
 
-      {open && showSettings && (
+      {open && panel === 'settings' && (
         <div className="settings" id="settings-panel">
           <label className="setting">
             <span>
@@ -196,6 +259,12 @@ export function BottomSheet({
           </div>
         )}
       </div>
+
+      {!open && (
+        <p className="status status-compact" role="status">
+          {status}
+        </p>
+      )}
 
       {open && (
         <>

@@ -180,12 +180,15 @@ body,
 }
 .settings-button {
   flex: none;
-  width: 48px;
+  width: 44px;
   border: 0;
   border-radius: 12px;
   background: #f1f5f9;
   color: #475569;
   cursor: pointer;
+}
+.settings-button.locating {
+  color: #1d4ed8;
 }
 .settings-button[aria-expanded='true'] {
   background: #dbeafe;
@@ -309,9 +312,191 @@ body,
   color: #64748b;
 }
 
-/* Keep Leaflet's zoom buttons below the address card */
-.mode-addresses .leaflet-top.leaflet-left {
-  top: calc(140px + env(safe-area-inset-top));
+/* You are here: a blue dot with a slow pulse */
+.here-dot span {
+  position: relative;
+  display: block;
+  width: 20px;
+  height: 20px;
+  box-sizing: border-box;
+  border-radius: 50%;
+  background: #1d4ed8;
+  border: 3px solid #fff;
+  box-shadow: 0 1px 4px rgb(0 0 0 / 0.4);
+}
+.here-dot span::after {
+  content: '';
+  position: absolute;
+  inset: -3px;
+  border-radius: 50%;
+  background: rgb(29 78 216 / 0.35);
+  animation: here-pulse 2s ease-out infinite;
+}
+@keyframes here-pulse {
+  from {
+    transform: scale(1);
+    opacity: 1;
+  }
+  to {
+    transform: scale(2.6);
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .here-dot span::after {
+    animation: none;
+  }
+}
+
+/* Phones pinch to zoom, so the +/- buttons just cover the map */
+.layout-mobile .leaflet-control-zoom {
+  display: none;
+}
+
+/* Once both addresses are picked, the card shrinks to one tappable line */
+.address-summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: calc(100% - 20px);
+  min-height: 44px;
+  padding: 6px 6px 6px 14px;
+  border: 0;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.address-ends {
+  flex: 1;
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+  font-weight: 600;
+}
+.address-end {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.address-edit {
+  flex: none;
+  padding: 6px 12px;
+  border-radius: 9px;
+  background: #f1f5f9;
+  font-size: 14px;
+  font-weight: 600;
+  color: #2563eb;
+}
+.address-done {
+  justify-self: end;
+  min-height: 32px;
+}
+
+/* Collapsed phone sheet: smaller count and a one-line hint */
+.sheet.closed .sheet-top {
+  margin-bottom: 8px;
+}
+.sheet.closed .total-number {
+  font-size: 40px;
+}
+.status-compact {
+  margin-top: 4px;
+  min-height: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Favorite runs */
+.favorites {
+  display: grid;
+  gap: 10px;
+  margin-bottom: 12px;
+  padding: 12px;
+  border-radius: 12px;
+  background: #f8fafc;
+}
+.favorite-save {
+  display: flex;
+  gap: 8px;
+}
+.favorite-save input {
+  flex: 1;
+  min-width: 0;
+  min-height: 44px;
+  box-sizing: border-box;
+  padding: 0 12px;
+  border: 1px solid #cbd5e1;
+  border-radius: 10px;
+  background: #fff;
+  font: inherit;
+  font-size: 16px; /* 16px stops iOS zooming in on focus */
+  color: inherit;
+}
+.favorite-save button {
+  flex: none;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 10px;
+  background: #2563eb;
+  font: inherit;
+  font-weight: 700;
+  color: #fff;
+  cursor: pointer;
+}
+.favorites-saved,
+.favorites-empty {
+  margin: 0;
+  font-size: 14px;
+}
+.favorites-saved {
+  color: #15803d;
+  font-weight: 600;
+}
+.favorite-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.favorite-list li {
+  display: flex;
+  align-items: center;
+}
+.favorite-list li + li {
+  border-top: 1px solid #e2e8f0;
+}
+.favorite-load {
+  flex: 1;
+  display: grid;
+  min-width: 0;
+  min-height: 44px;
+  padding: 8px 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.favorite-name {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.favorite-load .muted {
+  font-size: 13px;
+}
+.favorite-delete {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  background: none;
+  font-size: 22px;
+  color: #64748b;
+  cursor: pointer;
 }
 
 .warning {
@@ -591,8 +776,7 @@ body,
   box-shadow: 2px 0 12px rgb(0 0 0 / 0.08);
 }
 /* Nothing floats over the map, so the zoom buttons go back to the corner */
-.layout-desktop .leaflet-top,
-.layout-desktop.mode-addresses .leaflet-top.leaflet-left {
+.layout-desktop .leaflet-top {
   top: 0;
 }
 /* Crosshair while drawing, so it's clear a click adds a dot */
@@ -620,6 +804,12 @@ body,
   .disclosure > button:hover,
   .link-button:hover {
     color: #1d4ed8;
+  }
+  .favorite-load:hover .favorite-name {
+    color: #1d4ed8;
+  }
+  .favorite-delete:hover {
+    color: #dc2626;
   }
   .address-results li:hover {
     background: #f1f5f9;

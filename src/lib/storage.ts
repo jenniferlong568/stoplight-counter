@@ -35,7 +35,7 @@ export const DEFAULT_STATE: SavedState = {
 const KEY = 'stoplight-counter:v1'
 const MAX_DOTS = 200
 
-function isLonLat(v: unknown): v is LonLat {
+export function isLonLat(v: unknown): v is LonLat {
   return (
     Array.isArray(v) &&
     v.length === 2 &&
@@ -45,7 +45,7 @@ function isLonLat(v: unknown): v is LonLat {
   )
 }
 
-function asPlace(v: unknown): Place | null {
+export function asPlace(v: unknown): Place | null {
   if (typeof v !== 'object' || v === null) return null
   const p = v as Record<string, unknown>
   if (typeof p.label !== 'string' || typeof p.detail !== 'string' || !isLonLat(p.coordinates)) return null

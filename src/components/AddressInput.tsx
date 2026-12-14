@@ -27,8 +27,10 @@ export function AddressInput({ label, placeholder, value, onChange }: Props) {
   const [error, setError] = useState<string | null>(null)
   const closeTimer = useRef<ReturnType<typeof setTimeout>>(undefined)
 
+  // Follow the place from outside too (e.g. loading a favorite), but never while typing.
   useEffect(() => {
-    if (!value) setText((t) => (query ? t : ''))
+    if (value) setText(value.label)
+    else setText((t) => (query ? t : ''))
   }, [value, query])
 
   useEffect(() => {

@@ -3,6 +3,7 @@ import L from 'leaflet'
 import type { FeatureCollection } from 'geojson'
 import {
   AttributionControl,
+  Circle,
   GeoJSON,
   MapContainer,
   Marker,
@@ -16,6 +17,7 @@ import type { Intersection } from '../lib/countSignals'
 import type { LonLat, RouteResult } from '../lib/routing'
 import { formatDistance, pinLabels } from '../lib/format'
 import type { Layout } from '../lib/layout'
+import type { CenterRequest, Fix } from '../lib/geolocation'
 
 // Between Union Square and Inman Square.
 const CENTER: [number, number] = [42.3765, -71.0975]
@@ -39,7 +41,7 @@ function ClickToAdd({ onAdd }: { onAdd: (p: LonLat) => void }) {
   return null
 }
 
-/** Zooms to each new route, leaving room for the address card and the bottom sheet. */
+/** Zooms to each new route, leaving room for the one-line address card and the small bottom sheet. */
 function FitToRoute({ route, layout }: { route: RouteResult | null; layout: Layout }) {
   const map = useMap()
   useEffect(() => {
@@ -49,9 +51,23 @@ function FitToRoute({ route, layout }: { route: RouteResult | null; layout: Layo
     const padding: Pick<L.FitBoundsOptions, 'paddingTopLeft' | 'paddingBottomRight'> =
       layout === 'desktop'
         ? { paddingTopLeft: [48, 48], paddingBottomRight: [48, 48] }
-        : { paddingTopLeft: [24, 190], paddingBottomRight: [24, 300] }
+        : { paddingTopLeft: [24, 90], paddingBottomRight: [24, 210] }
     map.fitBounds(bounds, { ...padding, maxZoom: 17 })
   }, [map, route, layout])
+  return null
+}
+
+const HERE_ICON = L.divIcon({ className: 'here-dot', html: '<span></span>', iconSize: [20, 20] })
+
+/** Moves the map to the runner each time they tap the location button. */
+function CenterOn({ request }: { request: CenterRequest | null }) {
+  const map = useMap()
+  useEffect(() => {
+    if (!request) return
+    const [lon, lat] = request.coordinates
+    map.flyTo([lat, lon], Math.max(map.getZoom(), 16), { duration: 0.8 })
+    // Only a new tap (a new id) moves the map; the dot moving on its own doesn't.
+  }, [map, request?.id])
   return null
 }
 
@@ -77,6 +93,9 @@ interface Props {
   onMove?: (index: number, p: LonLat) => void
   fitToRoute: boolean
   layout: Layout
+  /** The runner's location, shown as a pulsing dot. */
+  here: Fix | null
+  centerOn: CenterRequest | null
 }
 
 export function MapView({
@@ -89,6 +108,8 @@ export function MapView({
   onMove,
   fitToRoute,
   layout,
+  here,
+  centerOn,
 }: Props) {
   const labels = pinLabels(intersections)
   return (
@@ -115,6 +136,26 @@ export function MapView({
       {onAdd && <ClickToAdd onAdd={onAdd} />}
       <ResizeOnLayout layout={layout} />
       {fitToRoute && <FitToRoute route={route} layout={layout} />}
+      <CenterOn request={centerOn} />
+      {here && (
+        <>
+          {here.accuracyMeters < 1000 && (
+            <Circle
+              center={[here.coordinates[1], here.coordinates[0]]}
+              radius={here.accuracyMeters}
+              interactive={false}
+              pathOptions={{ color: '#1d4ed8', weight: 1, opacity: 0.25, fillColor: '#3b82f6', fillOpacity: 0.1 }}
+            />
+          )}
+          <Marker
+            position={[here.coordinates[1], here.coordinates[0]]}
+            icon={HERE_ICON}
+            interactive={false}
+            keyboard={false}
+            zIndexOffset={500}
+          />
+        </>
+      )}
       {route && (
         <Polyline
           positions={route.line.coordinates.map(([lon, lat]) => [lat, lon] as [number, number])}

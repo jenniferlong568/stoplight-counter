@@ -14,12 +14,15 @@ import { formatDistance } from './lib/format'
 import { browserStorage, loadState, saveState, type Mode, type Settings } from './lib/storage'
 import { hint } from './lib/hint'
 import { useLayout } from './lib/layout'
+import { useGeolocation } from './lib/geolocation'
+import { addFavorite, loadFavorites, newId, saveFavorites, suggestName, type Favorite } from './lib/favorites'
 
 const DATA_URL = `${import.meta.env.BASE_URL}data/`
 // Ignore the odd stretch along a border street; warn about anything longer.
 const OUTSIDE_WARNING_METERS = 50
 
 const saved = loadState(browserStorage())
+const savedFavorites = loadFavorites(browserStorage())
 
 export default function App() {
   const [mode, setMode] = useState<Mode>(saved.mode)
@@ -48,6 +51,12 @@ export default function App() {
   // Routes the optimizer already has (the winner and the original), so switching between
   // them doesn't ask the server again. Keyed by the exact waypoints.
   const routeCache = useRef(new Map<string, RouteResult>())
+  const [favorites, setFavorites] = useState<Favorite[]>(savedFavorites)
+  // Phone: the sheet starts small so the map has room; tap the handle for the details.
+  const [sheetOpen, setSheetOpen] = useState(false)
+  // Phone: once both addresses are picked the card shrinks to one line until tapped.
+  const [editingAddresses, setEditingAddresses] = useState(false)
+  const location = useGeolocation()
 
   useEffect(() => {
     fetchJson('data', DATA_URL + 'signals.geojson')
@@ -61,6 +70,15 @@ export default function App() {
   useEffect(() => {
     saveState(browserStorage(), { mode, dots, loop, start, end, settings, pace })
   }, [mode, dots, loop, start, end, settings, pace])
+
+  useEffect(() => {
+    saveFavorites(browserStorage(), favorites)
+  }, [favorites])
+
+  // Picking the second address shrinks the card back to one line.
+  useEffect(() => {
+    if (start && end) setEditingAddresses(false)
+  }, [start, end])
 
   const places = useMemo(() => [start, end].filter((p): p is Place => p !== null), [start, end])
   // What the runner chose: their dots, or start and end (plus the way back).
@@ -197,12 +215,51 @@ export default function App() {
           ? `Works on routes with up to ${MAX_LEGS + 1} dots`
           : undefined
 
+  const routeReady = route !== null && result !== null && !routing && waypoints.length >= 2
+  const favoriteDraft = routeReady
+    ? {
+        mode,
+        dots: mode === 'draw' ? dots : [],
+        start: mode === 'addresses' ? start : null,
+        end: mode === 'addresses' ? end : null,
+        loop,
+        vias: activeVias,
+        before: activeVias && optimized ? optimized.before : null,
+        distanceMeters: route.distanceMeters,
+        signals: result.totals.total,
+      }
+    : null
+  const suggestedFavoriteName = favoriteDraft ? suggestName(favoriteDraft) : null
+
+  function saveFavorite(name: string) {
+    if (!favoriteDraft) return
+    setFavorites((list) => addFavorite(list, { ...favoriteDraft, name, id: newId(), savedAt: Date.now() }))
+  }
+
+  function loadFavorite(f: Favorite) {
+    optimizeController.current?.abort()
+    setMode(f.mode)
+    setLoop(f.loop)
+    if (f.mode === 'draw') setDots(f.dots)
+    else {
+      setStart(f.start)
+      setEnd(f.end)
+    }
+    const points = f.mode === 'draw' ? f.dots : [f.start, f.end].flatMap((p) => (p ? [p.coordinates] : []))
+    setOptimized(
+      f.vias && f.before ? { key: routeKey(waypointsFor(points, f.loop)), vias: f.vias, before: f.before } : null,
+    )
+    setOptimizeNote(null)
+    setSheetOpen(false)
+  }
+
   const layout = useLayout()
   const desktop = layout === 'desktop'
   const drawing = mode === 'draw'
   const status =
     dataError ??
     routeError ??
+    location.error ??
     (optimizeProgress
       ? `Looking for quieter streets nearby… (${optimizeProgress[0]} of ${optimizeProgress[1]})`
       : routing
@@ -247,21 +304,56 @@ export default function App() {
         route={route}
         intersections={result?.intersections ?? []}
         boundaries={boundaries}
-        onAdd={drawing ? (p) => setDots((d) => [...d, p]) : undefined}
+        onAdd={
+          drawing
+            ? (p) => {
+                setDots((d) => [...d, p])
+                setSheetOpen(false)
+              }
+            : undefined
+        }
         onMove={drawing ? (i, p) => setDots((d) => d.map((q, j) => (j === i ? p : q))) : undefined}
         fitToRoute={!drawing}
         layout={layout}
+        here={location.fix}
+        centerOn={location.centerOn}
       />
-      {!drawing && !desktop && (
-        <section className="address-card" aria-label="Route addresses">
-          {addressFields}
-        </section>
-      )}
+      {!drawing &&
+        !desktop &&
+        (start && end && !editingAddresses ? (
+          <button
+            className="address-card address-summary"
+            onClick={() => setEditingAddresses(true)}
+            aria-label={`Route from ${start.label} to ${end.label}. Tap to change.`}
+          >
+            <span className="address-ends">
+              <span className="address-end">{start.label}</span>
+              <span className="muted" aria-hidden="true">
+                {loop ? '⇄' : '→'}
+              </span>
+              <span className="address-end">{end.label}</span>
+            </span>
+            <span className="address-edit">Edit</span>
+          </button>
+        ) : (
+          <section className="address-card" aria-label="Route addresses">
+            {addressFields}
+            {start && end && (
+              <button className="link-button address-done" onClick={() => setEditingAddresses(false)}>
+                Done
+              </button>
+            )}
+          </section>
+        ))}
       <BottomSheet
         layout={layout}
         addressFields={!drawing && desktop ? addressFields : undefined}
         mode={mode}
-        onModeChange={setMode}
+        onModeChange={(m) => {
+          setMode(m)
+          // Give the map room: drawing needs it, and new address results show up there.
+          setSheetOpen(false)
+        }}
         intersections={result?.intersections ?? []}
         totals={result?.totals ?? null}
         distanceMeters={route?.distanceMeters ?? null}
@@ -299,6 +391,15 @@ export default function App() {
               : null,
           onUndo: () => setOptimized(null),
         }}
+        open={sheetOpen}
+        onOpenChange={setSheetOpen}
+        favorites={favorites}
+        suggestedFavoriteName={suggestedFavoriteName}
+        onSaveFavorite={saveFavorite}
+        onLoadFavorite={loadFavorite}
+        onDeleteFavorite={(id) => setFavorites((list) => list.filter((f) => f.id !== id))}
+        onLocate={location.locate}
+        locating={location.watching}
       />
     </div>
   )
